@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Peladeiro — Assistente de Apostas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+  :root{
+    --bg:#0B0E0C;
+    --bg-app:#0E1210;
+    --surface:#141813;
+    --surface-2:#1A1F19;
+    --bubble-ai:#171C18;
+    --bubble-user:#1E4530;
+    --border:#242A23;
+    --border-soft:#1C211C;
+    --text:#EBEDE7;
+    --text-dim:#98A092;
+    --text-faint:#565D53;
+    --gold:#C9A24B;
+    --gold-bright:#E2C06B;
+    --gold-soft:rgba(201,162,75,.14);
+    --green:#3FAE58;
+    --green-soft:rgba(63,174,88,.16);
+    --red:#E1596B;
+    --font-display:'Barlow Condensed', system-ui, sans-serif;
+    --font-body:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html,body{
+    background:#000;
+    font-family:var(--font-body);
+    color:var(--text);
+    -webkit-font-smoothing:antialiased;
+    height:100%;
+    overscroll-behavior:none;
+  }
+  a{ color:var(--gold-bright); }
+  ::selection{ background:var(--green-soft); color:var(--text); }
+
+  .app-shell{
+    width:100%; max-width:480px; margin:0 auto;
+    height:100vh; height:100dvh;
+    background:var(--bg-app);
+    position:relative;
+    display:flex; flex-direction:column;
+    overflow:hidden;
+  }
+  @media (min-width:640px){
+    body{ display:flex; align-items:center; justify-content:center; }
+    .app-shell{ height:92vh; height:92dvh; max-height:900px; border-radius:18px; box-shadow:0 0 0 1px #ffffff12, 0 30px 60px -20px #000000cc; }
+  }
+
+  .screen{ display:none; flex-direction:column; height:100%; position:relative; }
+  .screen.active{ display:flex; }
+
+  /* ---------- CHAT HEADER ---------- */
+  .chat-header{
+    flex-shrink:0; padding:12px 16px; display:flex; align-items:center; gap:11px;
+    border-bottom:1px solid var(--border);
+    background:var(--surface);
+  }
+  .chat-header .avatar{
+    width:38px; height:38px; border-radius:50%; flex-shrink:0;
+    background:var(--green-soft); border:1px solid #3FAE5840;
+    display:flex; align-items:center; justify-content:center;
+    color:var(--green); font-family:var(--font-display); font-weight:800; font-size:15px; letter-spacing:.2px;
+  }
+  .chat-header .info{ min-width:0; flex:1; }
+  .chat-header .info .name-row{ display:flex; align-items:center; gap:5px; }
+  .chat-header .info h1{ font-size:15.5px; font-weight:700; letter-spacing:-.1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .chat-header .verified{ width:14px; height:14px; flex-shrink:0; color:var(--gold); }
+  .chat-header .info p{ font-size:12px; color:var(--text-faint); margin-top:1px; display:flex; align-items:center; gap:5px; }
+  .chat-header .info p.online{ color:var(--green); }
+  .chat-header .info p .dot{ width:6px; height:6px; border-radius:50%; background:var(--green); flex-shrink:0; }
+  .chat-header .menu-dots{ width:30px; height:30px; display:flex; align-items:center; justify-content:center; color:var(--text-faint); flex-shrink:0; }
+
+  /* ---------- CHAT BODY ---------- */
+  .chat-body{
+    flex:1; overflow-y:auto; padding:14px 12px 10px; display:flex; flex-direction:column; gap:2px;
+    background-color:var(--bg);
+    background-image:
+      radial-gradient(circle at 1px 1px, #ffffff08 1px, transparent 0);
+    background-size:22px 22px;
+  }
+  .chat-body::-webkit-scrollbar{ width:4px; }
+  .chat-body::-webkit-scrollbar-thumb{ background:#ffffff14; border-radius:3px; }
+
+  .date-divider{ display:flex; justify-content:center; margin:6px 0 14px; }
+  .date-divider span{
+    font-size:11px; font-weight:600; color:var(--text-faint); background:var(--surface);
+    border:1px solid var(--border-soft); padding:4px 12px; border-radius:7px; letter-spacing:.2px;
+  }
+
+  .msg-row{ display:flex; flex-direction:column; max-width:86%; margin-bottom:11px; animation:msgIn .18s ease; }
+  @keyframes msgIn{ from{ opacity:0; transform:translateY(4px); } to{ opacity:1; transform:none; } }
+  .msg-row.user{ align-self:flex-end; align-items:flex-end; }
+  .msg-row.ai{ align-self:flex-start; align-items:flex-start; }
+
+  .bubble{ padding:8px; border-radius:10px; font-size:14.5px; line-height:1.45; position:relative; box-shadow:0 1px 1px #00000030; width:fit-content; max-width:100%; }
+  .msg-row.user .bubble{
+    background:var(--bubble-user); color:#F1F7F2; border-top-right-radius:2px;
+  }
+  .msg-row.ai .bubble{
+    background:var(--bubble-ai); border:1px solid var(--border-soft); color:var(--text); border-top-left-radius:2px;
+    white-space:pre-wrap;
+  }
+  .msg-row.ai .bubble p{ margin:0 0 5px; }
+  .msg-row.ai .bubble p:last-child{ margin-bottom:0; }
+  .msg-row.ai .bubble ul, .msg-row.ai .bubble ol{ margin:0 0 5px; padding-left:18px; }
+  .msg-row.ai .bubble ul:last-child, .msg-row.ai .bubble ol:last-child{ margin-bottom:0; }
+
+  .msg-meta{ display:flex; align-items:center; gap:4px; margin-top:2px; padding:0 3px; }
+  .msg-time{ font-size:10.5px; color:var(--text-faint); }
+  .ticks{ display:flex; align-items:center; color:var(--text-faint); }
+  .ticks svg{ display:block; }
+  .ticks.read{ color:var(--green); }
+
+  .game-btns{ display:flex; flex-direction:column; gap:6px; margin-top:7px; width:100%; }
+  .game-btn{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:9px 11px; border-radius:8px; cursor:pointer;
+    background:var(--surface-2); border:1px solid var(--border); border-left:3px solid var(--gold);
+    color:var(--text); font-size:13px;
+  }
+  .game-btn:active{ background:#20261f; }
+  .game-btn svg{ flex-shrink:0; color:var(--text-faint); }
+  .game-btn .game-btn-main{ display:flex; flex-direction:column; gap:3px; min-width:0; }
+  .game-btn .game-btn-main span:not(.game-date){ font-weight:600; font-size:13px; color:var(--text); }
+  .game-btn .game-date{
+    font-size:10px; font-weight:700; color:var(--gold); opacity:.9; text-transform:uppercase; letter-spacing:.5px;
+    width:fit-content;
+  }
+
+  .md-content{ position:relative; overflow:hidden; transition:max-height .25s ease; }
+  .md-content.clamped{ max-height:210px; }
+  .md-content.clamped::after{
+    content:""; position:absolute; left:0; right:0; bottom:0; height:40px;
+    background:linear-gradient(transparent, var(--bubble-ai));
+    pointer-events:none;
+  }
+  .read-more-btn{
+    display:inline-block; margin-top:7px; font-size:12px; font-weight:700; color:var(--gold-bright);
+    background:none; border:none; padding:0; cursor:pointer; font-family:var(--font-body);
+  }
+
+  .sources-row{ margin-top:9px; display:flex; flex-wrap:wrap; gap:6px; }
+  .source-chip{
+    font-size:10.5px; color:var(--text-faint); background:var(--bg-app); border:1px solid var(--border);
+    padding:4px 9px; border-radius:6px; max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    text-decoration:none;
+  }
+
+  .typing-row{ align-self:flex-start; }
+  .typing-dots{
+    display:flex; gap:4px; padding:11px 14px; border-radius:10px; border-top-left-radius:2px;
+    background:var(--bubble-ai); border:1px solid var(--border-soft); width:fit-content;
+  }
+  .typing-dots span{
+    width:6px; height:6px; border-radius:50%; background:var(--text-faint);
+    animation:blink 1.2s infinite ease-in-out;
+  }
+  .typing-dots span:nth-child(2){ animation-delay:.2s; }
+  .typing-dots span:nth-child(3){ animation-delay:.4s; }
+  @keyframes blink{ 0%,80%,100%{ opacity:.3; transform:scale(.8); } 40%{ opacity:1; transform:scale(1); } }
+  .typing-note{
+    margin-top:6px; font-size:11.5px; color:var(--text-faint); max-width:250px;
+    animation:fadeIn .3s ease;
+  }
+  @keyframes fadeIn{ from{ opacity:0; transform:translateY(-2px); } to{ opacity:1; transform:translateY(0); } }
+
+  .quick-row{
+    flex-shrink:0; display:flex; gap:7px; padding:9px 12px; overflow-x:auto;
+    background:var(--bg-app); border-top:1px solid var(--border-soft);
+  }
+  .quick-row::-webkit-scrollbar{ display:none; }
+  .quick-chip{
+    flex-shrink:0; padding:7px 13px; border-radius:16px; font-size:12px; font-weight:600;
+    background:transparent; border:1px solid var(--border); color:var(--text-dim); white-space:nowrap; cursor:pointer;
+  }
+  .quick-chip:active{ background:var(--surface-2); border-color:var(--gold); color:var(--gold-bright); }
+
+  .composer{
+    flex-shrink:0; display:flex; align-items:flex-end; gap:8px; padding:8px 10px calc(10px + env(safe-area-inset-bottom));
+    border-top:1px solid var(--border); background:var(--surface);
+  }
+  .composer textarea{
+    flex:1; resize:none; max-height:110px; min-height:40px;
+    background:var(--bg-app); border:1px solid var(--border); border-radius:20px;
+    padding:10px 15px; color:var(--text); font-family:var(--font-body); font-size:14.5px; line-height:1.4;
+    outline:none;
+  }
+  .composer textarea:focus{ border-color:#3FAE5860; }
+  .composer textarea::placeholder{ color:var(--text-faint); }
+  .send-btn{
+    width:40px; height:40px; border-radius:50%; flex-shrink:0; border:none; cursor:pointer;
+    background:var(--green); color:#08150C;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .send-btn:disabled{ opacity:.35; cursor:default; }
+
+  /* ---------- ANALYSIS SCREEN ---------- */
+  .analise-header{
+    flex-shrink:0; padding:12px 14px; display:flex; align-items:center; gap:11px;
+    border-bottom:1px solid var(--border); background:var(--surface);
+  }
+  .back-btn{
+    width:32px; height:32px; border-radius:50%; background:var(--bg-app); border:1px solid var(--border);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; color:var(--text);
+  }
+  .back-btn:active{ background:var(--surface-2); }
+  .analise-header .title-wrap{ min-width:0; }
+  .analise-header h1{ font-family:var(--font-display); font-size:18px; font-weight:700; letter-spacing:.1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .analise-header p{ font-size:11px; color:var(--text-faint); margin-top:2px; }
+
+  .analise-body{ flex:1; overflow-y:auto; padding:20px 18px 50px; background:var(--bg); }
+  .analise-body::-webkit-scrollbar{ width:4px; }
+  .analise-body::-webkit-scrollbar-thumb{ background:#ffffff14; border-radius:3px; }
+
+  .md h1{ font-family:var(--font-display); font-size:23px; font-weight:700; margin:0 0 14px; letter-spacing:.1px; }
+  .md h2{
+    font-family:var(--font-display); font-size:16px; font-weight:700; letter-spacing:.2px; text-transform:uppercase;
+    color:var(--gold); margin:24px 0 10px; padding-top:14px; border-top:1px solid var(--border-soft);
+  }
+  .md h2:first-child{ border-top:none; padding-top:0; margin-top:0; }
+  .md p{ font-size:13.5px; line-height:1.7; color:var(--text-dim); margin-bottom:10px; }
+  .md ul, .md ol{ padding-left:19px; margin-bottom:12px; }
+  .md li{ font-size:13.5px; line-height:1.7; color:var(--text-dim); margin-bottom:6px; }
+  .md li strong{ color:var(--text); }
+  .md strong{ color:var(--text); font-weight:700; }
+  .md a{ color:var(--gold-bright); text-decoration:underline; }
+  .md table{ width:100%; border-collapse:collapse; margin-bottom:16px; font-size:12.5px; border:1px solid var(--border); }
+  .md th{ background:var(--surface); color:var(--text-faint); font-size:10px; text-transform:uppercase; letter-spacing:.4px; padding:8px 10px; text-align:left; font-weight:700; }
+  .md td{ padding:9px 10px; border-top:1px solid var(--border-soft); font-weight:600; }
+  .md tr:first-child td{ border-top:none; }
+
+  .loading-wrap{ display:flex; flex-direction:column; align-items:center; justify-content:center; padding:80px 20px; gap:16px; text-align:center; }
+  .spinner{ width:28px; height:28px; border-radius:50%; border:2.5px solid var(--border); border-top-color:var(--green); animation:spin .7s linear infinite; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .loading-wrap p{ font-size:12.5px; color:var(--text-faint); }
+
+  .error-wrap{ padding:40px 20px; text-align:center; color:var(--text-dim); font-size:13.5px; }
+  .error-wrap button{
+    margin-top:16px; padding:9px 18px; border-radius:8px; border:1px solid var(--border);
+    background:var(--surface); color:var(--text); font-weight:700; font-size:13px; cursor:pointer;
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- ===================== TELA: CHAT ===================== -->
+  <div class="screen active" id="screen-chat">
+    <div class="chat-header">
+      <div class="avatar">PL</div>
+      <div class="info">
+        <div class="name-row">
+          <h1>Peladeiro</h1>
+          <svg class="verified" viewBox="0 0 20 20" fill="currentColor"><path d="M7.6 2.4 10 1l2.4 1.4 2.7-.3 1 2.5 2.3 1.5-.7 2.6.7 2.6-2.3 1.5-1 2.5-2.7-.3L10 19l-2.4-1.4-2.7.3-1-2.5-2.3-1.5.7-2.6-.7-2.6 2.3-1.5 1-2.5z"/><path d="M6.5 10.2l2.3 2.3 4.7-4.9" stroke="#0E1210" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <p class="online"><span class="dot"></span>online agora</p>
+      </div>
+      <div class="menu-dots">
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="4" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="10" cy="16" r="1.6"/></svg>
+      </div>
+    </div>
+
+    <div class="chat-body" id="chatBody">
+      <div class="date-divider"><span>HOJE</span></div>
+    </div>
+
+    <div class="quick-row" id="quickRow">
+      <div class="quick-chip" onclick="sendQuick('Quais os melhores jogos para apostar hoje?')">Melhores apostas</div>
+      <div class="quick-chip" onclick="sendQuick('Me dá um palpite bom para hoje')">Palpite</div>
+      <div class="quick-chip" onclick="sendQuick('Como funciona o Peladeiro e o que você pode fazer por mim?')">Ajuda</div>
+    </div>
+
+    <div class="composer">
+      <textarea id="chatInput" rows="1" placeholder="Mensagem" onkeydown="handleComposerKey(event)" oninput="autoGrow(this)"></textarea>
+      <button class="send-btn" id="sendBtn" onclick="sendCurrentInput()">
+        <svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M2.5 10L17.5 2.5L13 17.5L9.5 11.5L2.5 10Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/><path d="M17.5 2.5L9.5 11.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================== TELA: ANÁLISE ===================== -->
+  <div class="screen" id="screen-analise">
+    <div class="analise-header">
+      <div class="back-btn" onclick="goToChat()">
+        <svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M12.5 4L6.5 10L12.5 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="title-wrap">
+        <h1 id="analiseTitle">Análise</h1>
+        <p id="analiseSubtitle"></p>
+      </div>
+    </div>
+    <div class="analise-body" id="analiseBody"></div>
+  </div>
+
+</div>
+
+<script>
+/* ============================================================
+   ESTADO
+   ============================================================ */
+let chatHistory = []; // [{role:'user'|'assistant', text}]
+let isSending = false;
+let userMsgCount = 0;
+let lastUserTicks = null;
+
+/* ============================================================
+   UTIL
+   ============================================================ */
+function el(html){
+  const t = document.createElement('template');
+  t.innerHTML = html.trim();
+  return t.content.firstElementChild;
+}
+function scrollChatToBottom(){
+  const body = document.getElementById('chatBody');
+  body.scrollTop = body.scrollHeight;
+}
+function autoGrow(ta){
+  ta.style.height = 'auto';
+  ta.style.height = Math.min(ta.scrollHeight, 110) + 'px';
+}
+function formatTime(d){
+  return d.toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
+}
+
+/* ============================================================
+   RENDER DE MENSAGENS
+   ============================================================ */
+function addUserMessage(text){
+  const body = document.getElementById('chatBody');
+  userMsgCount++;
+  const tickId = 'ticks-' + userMsgCount;
+  const row = el(`
+    <div class="msg-row user">
+      <div class="bubble"></div>
+      <div class="msg-meta">
+        <span class="msg-time">${formatTime(new Date())}</span>
+        <span class="ticks" id="${tickId}">
+          <svg width="14" height="10" viewBox="0 0 16 11" fill="none"><path d="M1 5.5L5 9.5L11 1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 5.5L9.5 9.5L15.5 1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+      </div>
+    </div>
+  `);
+  row.querySelector('.bubble').textContent = text;
+  lastUserTicks = row.querySelector('.ticks');
+  body.appendChild(row);
+  scrollChatToBottom();
+}
+
+function formatGameDateBadge(isoDate){
+  if(!isoDate) return null;
+  const d = new Date(isoDate + 'T00:00:00');
+  if(isNaN(d.getTime())) return null;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate()+1);
+  if(d.getTime() === today.getTime()) return 'Hoje';
+  if(d.getTime() === tomorrow.getTime()) return 'Amanhã';
+  return d.toLocaleDateString('pt-BR', {day:'2-digit', month:'2-digit'});
+}
+
+const MSG_CLAMP_HEIGHT = 210; // px — acima disso, mostramos "Ver mais"
+
+function addAiMessage(text, games, sources){
+  const body = document.getElementById('chatBody');
+  const row = el(`
+    <div class="msg-row ai">
+      <div class="bubble">
+        <div class="md-content"></div>
+      </div>
+      <div class="msg-meta"><span class="msg-time">${formatTime(new Date())}</span></div>
+    </div>
+  `);
+  const bubble = row.querySelector('.bubble');
+  const mdContent = row.querySelector('.md-content');
+  mdContent.innerHTML = (typeof marked !== 'undefined') ? marked.parse(text || '') : (text || '');
+
+  if(games && games.length){
+    const wrap = document.createElement('div');
+    wrap.className = 'game-btns';
+    games.forEach(g=>{
+      const badge = formatGameDateBadge(g.event_date);
+      const btn = document.createElement('div');
+      btn.className = 'game-btn';
+      btn.innerHTML = `<div class="game-btn-main">
+          ${badge ? `<span class="game-date">${badge}</span>` : ''}
+          <span>⚽ ${g.home_team} vs ${g.away_team}</span>
+        </div>
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M7.5 4L13.5 10L7.5 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      btn.onclick = ()=> openAnalysis(g.home_team, g.away_team, g.event_date);
+      wrap.appendChild(btn);
+    });
+    bubble.appendChild(wrap);
+  }
+
+  if(sources && sources.length){
+    const srow = document.createElement('div');
+    srow.className = 'sources-row';
+    sources.slice(0,4).forEach(s=>{
+      const a = document.createElement('a');
+      a.className = 'source-chip';
+      a.href = s.uri || '#';
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = s.title || s.uri || 'fonte';
+      srow.appendChild(a);
+    });
+    bubble.appendChild(srow);
+  }
+
+  body.appendChild(row);
+
+  // Marca a última mensagem do usuário como "lida" assim que a resposta chega.
+  if(lastUserTicks){
+    lastUserTicks.classList.add('read');
+    lastUserTicks = null;
+  }
+
+  // Clampa mensagens longas com um "Ver mais" — só mede depois de anexado ao DOM.
+  if(mdContent.scrollHeight > MSG_CLAMP_HEIGHT + 30){
+    mdContent.classList.add('clamped');
+    mdContent.style.maxHeight = MSG_CLAMP_HEIGHT + 'px';
+    const moreBtn = document.createElement('button');
+    moreBtn.className = 'read-more-btn';
+    moreBtn.textContent = 'Ver mais';
+    let isExpanded = false;
+    moreBtn.onclick = ()=>{
+      isExpanded = !isExpanded;
+      if(isExpanded){
+        mdContent.classList.remove('clamped');
+        mdContent.style.maxHeight = mdContent.scrollHeight + 'px';
+        moreBtn.textContent = 'Ver menos';
+      } else {
+        mdContent.classList.add('clamped');
+        mdContent.style.maxHeight = MSG_CLAMP_HEIGHT + 'px';
+        moreBtn.textContent = 'Ver mais';
+        scrollChatToBottom();
+      }
+    };
+    bubble.insertBefore(moreBtn, mdContent.nextSibling);
+  }
+
+  scrollChatToBottom();
+}
+
+function showTyping(){
+  const body = document.getElementById('chatBody');
+  const row = el(`
+    <div class="msg-row ai typing-row" id="typingRow">
+      <div class="typing-dots"><span></span><span></span><span></span></div>
+      <div class="typing-note" id="typingNote" style="display:none;"></div>
+    </div>
+  `);
+  body.appendChild(row);
+  scrollChatToBottom();
+}
+// Atualiza a mensagem de status abaixo dos pontinhos (ex: "Processando...", "Tentando novamente (2/5)...").
+// Chamada em tempo real conforme o backend transmite eventos de progresso via stream.
+function updateTypingNote(text){
+  const note = document.getElementById('typingNote');
+  if(!note) return;
+  note.textContent = text;
+  note.style.display = 'block';
+  scrollChatToBottom();
+}
+function hideTyping(){
+  const row = document.getElementById('typingRow');
+  if(row) row.remove();
+}
+
+/* ============================================================
+   ENVIO DE MENSAGENS (chat)
+   ============================================================ */
+async function sendMessage(text){
+  if(!text || !text.trim() || isSending) return;
+  text = text.trim();
+  isSending = true;
+  document.getElementById('sendBtn').disabled = true;
+
+  addUserMessage(text);
+  chatHistory.push({role:'user', text});
+  showTyping();
+
+  try{
+    const res = await fetch('/api/chat', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ message: text, history: chatHistory.slice(0, -1) })
+    });
+
+    if(!res.ok || !res.body){
+      // Falha antes mesmo de começar a transmitir (ex: rota fora do ar, erro de rede na conexão inicial)
+      hideTyping();
+      addAiMessage('⚠️ Não consegui me conectar ao servidor. Verifica sua conexão e tenta de novo.');
+      return;
+    }
+
+    // O backend manda a resposta como NDJSON (uma linha JSON por evento), não um JSON único —
+    // assim conseguimos mostrar o progresso do retry (status, tentativas) em tempo real, à medida
+    // que ele chega, em vez de ficar com os 3 pontinhos "mudos" até a resposta final.
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let finalEvent = null;
+
+    while(true){
+      const { done, value } = await reader.read();
+      if(done) break;
+      buffer += decoder.decode(value, { stream:true });
+
+      let newlineIdx;
+      while((newlineIdx = buffer.indexOf('\n')) !== -1){
+        const line = buffer.slice(0, newlineIdx).trim();
+        buffer = buffer.slice(newlineIdx + 1);
+        if(!line) continue;
+
+        let event;
+        try{ event = JSON.parse(line); } catch{ continue; }
+
+        if(event.type === 'status'){
+          updateTypingNote(event.message);
+        } else if(event.type === 'done' || event.type === 'error'){
+          finalEvent = event;
+        }
+      }
+    }
+
+    hideTyping();
+
+    if(!finalEvent || finalEvent.type === 'error'){
+      const msg = finalEvent?.message || 'Não consegui completar essa ação agora. Tenta novamente em instantes.';
+      addAiMessage(`⚠️ ${msg}`);
+    } else {
+      addAiMessage(finalEvent.reply, finalEvent.games, finalEvent.sources);
+      chatHistory.push({role:'assistant', text:finalEvent.reply});
+    }
+  } catch(err){
+    hideTyping();
+    addAiMessage('⚠️ Não consegui me conectar ao servidor. Verifica sua conexão e tenta de novo.');
+  } finally {
+    isSending = false;
+    document.getElementById('sendBtn').disabled = false;
+  }
+}
+
+function sendCurrentInput(){
+  const ta = document.getElementById('chatInput');
+  const text = ta.value;
+  ta.value = '';
+  autoGrow(ta);
+  sendMessage(text);
+}
+function sendQuick(text){ sendMessage(text); }
+function handleComposerKey(e){
+  if(e.key === 'Enter' && !e.shiftKey){
+    e.preventDefault();
+    sendCurrentInput();
+  }
+}
+
+/* ============================================================
+   TELA DE ANÁLISE
+   ============================================================ */
+function goToChat(){
+  document.getElementById('screen-analise').classList.remove('active');
+  document.getElementById('screen-chat').classList.add('active');
+}
+
+async function openAnalysis(homeTeam, awayTeam, eventDate){
+  document.getElementById('screen-chat').classList.remove('active');
+  document.getElementById('screen-analise').classList.add('active');
+
+  document.getElementById('analiseTitle').textContent = `${homeTeam} vs ${awayTeam}`;
+  document.getElementById('analiseSubtitle').textContent = 'Gerando análise...';
+
+  const bodyEl = document.getElementById('analiseBody');
+  bodyEl.innerHTML = `
+    <div class="loading-wrap">
+      <div class="spinner"></div>
+      <p id="analiseLoadingMsg">Pesquisando dados atualizados e calculando probabilidades...</p>
+    </div>
+  `;
+  const analiseNoteTimer = setTimeout(() => {
+    const p = document.getElementById('analiseLoadingMsg');
+    if(p) p.textContent = 'Tráfego alto agora — aguenta aí, tô tentando de novo automaticamente...';
+  }, 6000);
+
+  try{
+    const res = await fetch('/api/analyze', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ home_team: homeTeam, away_team: awayTeam, event_date: eventDate || null })
+    });
+    const data = await res.json();
+
+    if(!res.ok){
+      throw new Error(data.error || 'Erro ao gerar análise.');
+    }
+
+    clearTimeout(analiseNoteTimer);
+    const generatedAt = data.match && data.match.generated_at ? new Date(data.match.generated_at) : new Date();
+    document.getElementById('analiseSubtitle').textContent = `Análise gerada em ${generatedAt.toLocaleDateString('pt-BR')} às ${formatTime(generatedAt)}`;
+
+    const html = (typeof marked !== 'undefined') ? marked.parse(data.analysis || '') : (data.analysis || '');
+    bodyEl.innerHTML = `<div class="md">${html}</div>`;
+
+  } catch(err){
+    clearTimeout(analiseNoteTimer);
+    document.getElementById('analiseSubtitle').textContent = '';
+    bodyEl.innerHTML = `
+      <div class="error-wrap">
+        <p>⚠️ ${err.message || 'Não foi possível gerar a análise agora.'}</p>
+        <button onclick="openAnalysis('${homeTeam.replace(/'/g,"\\'")}', '${awayTeam.replace(/'/g,"\\'")}', ${eventDate ? `'${eventDate}'` : 'null'})">Tentar novamente</button>
+      </div>
+    `;
+  }
+}
+
+/* ============================================================
+   INICIALIZAÇÃO
+   ============================================================ */
+addAiMessage('E aí! 👋 Eu sou o **Peladeiro**, seu parceiro de apostas esportivas.\n\nMe pergunta sobre qualquer jogo, time ou pede um palpite que eu pesquiso as informações mais recentes na web e te ajudo a decidir. Se eu recomendar um jogo específico, você pode clicar nele pra ver a análise completa, com todos os mercados e percentuais.\n\nBora começar?');
+</script>
+</body>
+</html>
